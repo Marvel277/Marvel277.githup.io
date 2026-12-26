@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AlgoForge Studio | Algorithmic Trading IDE & Ecosystem</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#06080d',
+                        terminal: '#0c1017',
+                        panel: '#111622',
+                        borderSlate: '#1e293b',
+                        electric: '#3b82f6',
+                        electricHover: '#2563eb',
+                        emeraldProfit: '#10b981',
+                        crimsonLoss: '#ef4444',
+                        amberWarn: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for Financial Terminal Look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0c1017;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* Syntax Highlighting Overlay for MetaEditor */
+        .code-editor-container {
+            position: relative;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .code-highlight {
+            pointer-events: none;
+            white-space: pre;
+            overflow: hidden;
+        }
+        .code-textarea {
+            color: transparent;
+            caret-color: #3b82f6;
+            background: transparent;
+            resize: none;
+            outline: none;
+            white-space: pre;
+            overflow: auto;
+        }
+        .syn-kw { color: #60a5fa; font-weight: 500; } /* Keywords */
+        .syn-type { color: #38bdf8; } /* Types */
+        .syn-fn { color: #c084fc; } /* Functions */
+        .syn-str { color: #34d399; } /* Strings */
+        .syn-num { color: #fbbf24; } /* Numbers */
+        .syn-com { color: #64748b; font-style: italic; } /* Comments */
+        .syn-prep { color: #f472b6; } /* Preprocessor */
+
+        /* Pulse animation for live indicators */
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.9); }
+        }
+        .live-dot {
+            animation: pulse-dot 2s infinite;
+        }
+
+        /* Subtle grid background for canvas area */
+        .bg-terminal-grid {
+            background-image: linear-gradient(to right, rgba(30, 41, 59, 0.25) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+    </style>
+</head>
+<body class="bg-obsidian text-slate-200 font-sans h-screen w-screen overflow-hidden flex flex-col selection:bg-electric/30 selection:text-white">
+
+    <!-- ============================================ -->
+    <!-- TOP NAVIGATION BAR                           -->
+    <!-- ============================================ -->
+    <header class="h-14 bg-terminal border-b border-borderSlate flex items-center justify-between px-4 shrink-0 z-30">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+            <button id="mobileMenuBtn" class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-electric to-indigo-600 flex items-center justify-center shadow-lg shadow-electric/20">
+                    <i data-lucide="cpu" class="w-4 h-4 text-white"></i>
+                </div>
+                <div>
+                    <div class="font-bold text-sm tracking-tight text-white flex items-center gap-1.5">
+                        AlgoForge <span class="text-electric font-semibold">Studio</span>
+                        <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 hidden sm:inline">MQL5 v5.42</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 font-mono -mt-0.5 hidden sm:block">Algorithmic Trading & Quant IDE</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Ticker & Status Pills -->
+        <div class="hidden lg:flex items-center gap-4 text-xs font-mono">
+            <div class="flex items-center gap-2 bg-panel px-2.5 py-1 rounded-md border border-borderSlate">
+                <span class="text-slate-400">EURUSD</span>
+                <span class="text-emeraldProfit font-semibold" id="tickerEur">1.08425</span>
+                <span class="text-[10px] text-emeraldProfit/80">+0.14%</span>
+            </div>
+            <div class="flex items-center gap-2 bg-panel px-2.5 py-1 rounded-md border border-borderSlate">
+                <span class="text-slate-400">XAUUSD</span>
+                <span class="text-crimsonLoss font-semibold" id="tickerXau">2642.80</span>
+                <span class="text-[10px] text-crimsonLoss/80">-0.32%</span>
+            </div>
+            <div class="flex items-center gap-2 bg-panel px-2.5 py-1 rounded-md border border-borderSlate">
+                <span class="text-slate-400">BTCUSD</span>
+                <span class="text-emeraldProfit font-semibold" id="tickerBtc">94120.50</span>
+                <span class="text-[10px] text-emeraldProfit/80">+1.85%</span>
+            </div>
+        </div>
+
+        <!-- Right System Status Controls -->
+        <div class="flex items-center gap-2 sm:gap-3 text-xs">
+            <!-- Distributed Agents Count -->
+            <button onclick="switchWorkspace('tester')" class="hidden sm:flex items-center gap-2 bg-panel hover:bg-slate-800/80 border border-borderSlate px-2.5 py-1.5 rounded-lg transition-colors">
+                <i data-lucide="network" class="w-3.5 h-3.5 text-electric"></i>
+                <span class="text-slate-300 font-medium">Agents:</span>
+                <span class="font-mono text-emeraldProfit font-semibold" id="topAgentCount">48 Online</span>
+            </button>
+
+            <!-- Live Connection Status -->
+            <div class="flex items-center gap-1.5 bg-emeraldProfit/10 border border-emeraldProfit/25 px-2.5 py-1.5 rounded-lg">
+                <span class="w-2 h-2 rounded-full bg-emeraldProfit live-dot"></span>
+                <span class="text-emeraldProfit font-medium font-mono text-[11px] hidden sm:inline">14ms EU-West</span>
+                <span class="text-emeraldProfit font-medium font-mono text-[11px] sm:hidden">LIVE</span>
+            </div>
+
+            <!-- Become a Seller Quick Trigger -->
+            <button onclick="openSellerModal()" class="bg-electric hover:bg-electricHover text-white font-medium px-3 py-1.5 rounded-lg transition-all shadow-md shadow-electric/20 flex items-center gap-1.5 text-xs">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Become a Seller</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ============================================ -->
+    <!-- MAIN APP BODY (Sidebar + Workspace Area)     -->
+    <!-- ============================================ -->
+    <div class="flex flex-1 overflow-hidden relative">
+
+        <!-- Persistent Sidebar -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-20 w-60 bg-terminal border-r border-borderSlate flex flex-col justify-between transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+            <nav class="p-3 space-y-1">
+                <div class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-3 pt-2 pb-1">Workspaces</div>
+
+                <button data-ws="editor" onclick="switchWorkspace('editor')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all bg-electric/15 text-electric border border-electric/30">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                    <span>MetaEditor IDE</span>
+                    <span class="ml-auto text-[10px] font-mono bg-electric/20 px-1.5 py-0.5 rounded">MQL5</span>
+                </button>
+
+                <button data-ws="tester" onclick="switchWorkspace('tester')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent">
+                    <i data-lucide="line-chart" class="w-4 h-4"></i>
+                    <span>Strategy Tester</span>
+                    <span class="ml-auto w-2 h-2 rounded-full bg-emeraldProfit"></span>
+                </button>
+
+                <button data-ws="codebase" onclick="switchWorkspace('codebase')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent">
+                    <i data-lucide="folder-git-2" class="w-4 h-4"></i>
+                    <span>Code Base</span>
+                    <span class="ml-auto text-[10px] font-mono text-slate-500">Free</span>
+                </button>
+
+                <button data-ws="knowledge" onclick="switchWorkspace('knowledge')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Knowledge Base</span>
+                </button>
+
+                <button data-ws="community" onclick="switchWorkspace('community')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent">
+                    <i data-lucide="globe" class="w-4 h-4"></i>
+                    <span>MQL5.community</span>
+                    <span class="ml-auto text-[10px] font-mono bg-amberWarn/15 text-amberWarn px-1.5 py-0.5 rounded">Market</span>
+                </button>
+            </nav>
+
+            <!-- Bottom Storage & Account Card -->
+            <div class="p-3 border-t border-borderSlate space-y-2.5">
+                <div class="bg-panel rounded-lg p-3 border border-borderSlate">
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="text-slate-400 font-medium flex items-center gap-1.5">
+                            <i data-lucide="database" class="w-3.5 h-3.5 text-electric"></i>
+                            MQL5 Storage
+                        </span>
+                        <span class="text-emeraldProfit font-mono text-[10px]">SVN Synced</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div class="bg-electric h-full rounded-full" style="width: 34%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+                        <span>Rev #148</span>
+                        <span>340MB / 1GB</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 px-2 py-1">
+                    <div class="w-7 h-7 rounded-full bg-slate-700 border border-slate-600 flex items-center justify-center text-xs font-bold text-white">QT</div>
+                    <div class="overflow-hidden">
+                        <div class="text-xs font-semibold text-white truncate">QuantTrader_Pro</div>
+                        <div class="text-[10px] text-slate-500 truncate">Developer Tier • Verified</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 z-10 hidden md:hidden" onclick="toggleSidebar(false)"></div>
+
+        <!-- ============================================ -->
+        <!-- WORKSPACE 1: METAEDITOR IDE                  -->
+        <!-- ============================================ -->
+        <main id="ws-editor" class="workspace flex-1 flex flex-col overflow-hidden bg-obsidian">
+            <!-- Editor Toolbar -->
+            <div class="h-11 bg-panel border-b border-borderSlate px-3 flex items-center justify-between shrink-0 gap-2 overflow-x-auto">
+                <div class="flex items-center gap-2">
+                    <button onclick="runCompile()" id="compileBtn" class="bg-emeraldProfit/15 hover:bg-emeraldProfit/25 text-emeraldProfit border border-emeraldProfit/30 px-3 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>Compile & Debug</span>
+                    </button>
+                    <button onclick="sendToTester()" class="bg-electric/15 hover:bg-electric/25 text-electric border border-electric/30 px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0">
+                        <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                        <span>Test in Strategy Tester</span>
+                    </button>
+                    <div class="h-4 w-px bg-borderSlate mx-1"></div>
+                    <span id="activeFileName" class="text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0">
+                        <i data-lucide="file-code" class="w-3.5 h-3.5 text-electric"></i>
+                        MovingAverage_EA.mq5
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400 shrink-0">
+                    <span class="hidden sm:inline">UTF-8</span>
+                    <span class="hidden sm:inline">•</span>
+                    <span id="editorCursorPos">Ln 1, Col 1</span>
+                </div>
+            </div>
+
+            <!-- Split View: File Tree + Code Editor -->
+            <div class="flex-1 flex overflow-hidden">
+                <!-- File Tree -->
+                <div class="w-56 bg-terminal border-r border-borderSlate hidden sm:flex flex-col shrink-0">
+                    <div class="px-3 py-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-borderSlate flex items-center justify-between">
+                        <span>MQL5 Navigator</span>
+                        <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-slate-500"></i>
+                    </div>
+                    <div class="flex-1 overflow-y-auto p-2 space-y-1 text-xs font-mono" id="fileTreeList">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Code Editor Panel -->
+                <div class="flex-1 flex flex-col overflow-hidden">
+                    <div class="flex-1 relative bg-obsidian overflow-hidden flex">
+                        <!-- Line Numbers -->
+                        <div id="lineNumbers" class="w-11 bg-terminal/60 border-r border-borderSlate/60 py-3 pr-2.5 text-right font-mono text-[13px] leading-[1.6] text-slate-600 select-none shrink-0 overflow-hidden">
+                            1
+                        </div>
+                        <!-- Highlighted Overlay + Textarea -->
+                        <div class="code-editor-container flex-1 relative overflow-hidden">
+                            <pre id="codeHighlight" class="code-highlight absolute inset-0 p-3 m-0" aria-hidden="true"></pre>
+                            <textarea id="codeTextarea" spellcheck="false" class="code-textarea absolute inset-0 w-full h-full p-3 m-0 border-0 focus:ring-0" oninput="handleEditorInput()" onscroll="syncEditorScroll()" onclick="updateCursorPos()" onkeyup="updateCursorPos()"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Panel: Compiler / Debugger & MQL5 Storage -->
+                    <div class="h-48 sm:h-52 bg-terminal border-t border-borderSlate flex flex-col shrink-0">
+                        <div class="flex items-center justify-between border-b border-borderSlate px-3 bg-panel">
+                            <div class="flex items-center gap-1">
+                                <button onclick="switchEditorBottomTab('compiler')" id="tab-compiler" class="editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-electric text-electric flex items-center gap-1.5">
+                                    <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+                                    Compiler / Debugger
+                                </button>
+                                <button onclick="switchEditorBottomTab('storage')" id="tab-storage" class="editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5">
+                                    <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+                                    MQL5 Storage (SVN)
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="compileStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emeraldProfit/15 text-emeraldProfit hidden sm:inline">0 errors, 0 warnings</span>
+                            </div>
+                        </div>
+
+                        <!-- Compiler Logs Content -->
+                        <div id="bottom-compiler" class="flex-1 overflow-y-auto p-3 font-mono text-xs space-y-1.5 text-slate-300">
+                            <div class="text-slate-500">[19:38:02] MetaEditor 5 build 4260 initialized. Ready to compile.</div>
+                            <div class="text-electric">[19:38:02] Loaded workspace: AlgoForge Studio (OOP C++/MQL5 Mode)</div>
+                            <div class="text-slate-400">[19:38:03] Tip: Click <span class="text-emeraldProfit font-semibold">Compile & Debug</span> above to run static analysis and profiling.</div>
+                        </div>
+
+                        <!-- MQL5 Storage SVN Content -->
+                        <div id="bottom-storage" class="hidden flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-panel p-2.5 rounded-lg border border-borderSlate">
+                                <div class="flex items-center gap-2 flex-1">
+                                    <input type="text" id="commitMsgInput" placeholder="Commit message (e.g., Optimized trailing stop logic)" class="bg-obsidian border border-borderSlate rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-electric flex-1 font-mono">
+                                </div>
+                                <button onclick="commitToSVN()" class="bg-electric hover:bg-electricHover text-white px-3 py-1.5 rounded text-xs font-medium flex items-center justify-center gap-1.5 shrink-0">
+                                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                                    Commit & Sync
+                                </button>
+                            </div>
+                            <div class="space-y-1.5 font-mono text-xs" id="svnHistoryList">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ============================================ -->
+        <!-- WORKSPACE 2: STRATEGY TESTER                 -->
+        <!-- ============================================ -->
+        <main id="ws-tester" class="workspace hidden flex-1 flex flex-col overflow-y-auto bg-obsidian p-3 sm:p-4 gap-4">
+            <!-- Top Controls Bar -->
+            <div class="bg-panel border border-borderSlate rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-emeraldProfit/15 border border-emeraldProfit/30 flex items-center justify-center text-emeraldProfit">
+                            <i data-lucide="line-chart" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white">Strategy Tester & Genetic Optimizer</h2>
+                            <p class="text-[11px] text-slate-400">Visual candlestick backtesting with live equity curve & distributed cloud agents</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="startVisualBacktest()" id="runTestBtn" class="bg-emeraldProfit hover:bg-emerald-600 text-obsidian font-bold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition-all shadow-lg shadow-emeraldProfit/20">
+                            <i data-lucide="play-circle" class="w-4 h-4"></i>
+                            Run Visual Test
+                        </button>
+                        <button onclick="startGeneticOptimize()" id="optimizeBtn" class="bg-electric hover:bg-electricHover text-white font-semibold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition-all shadow-lg shadow-electric/20">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            Genetic Optimize
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Parameter Inputs Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-2 border-t border-borderSlate">
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Expert Advisor</label>
+                        <select id="testerEA" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                            <option>MovingAverage_EA.mq5</option>
+                            <option>RSI_Divergence_EA.mq5</option>
+                            <option>GridBot_Utility.mq5</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Symbol / TF</label>
+                        <select id="testerTF" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                            <option>EURUSD • H1</option>
+                            <option>XAUUSD • M15</option>
+                            <option>BTCUSD • H4</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Fast MA</label>
+                        <input type="number" id="paramFast" value="12" min="2" max="50" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Slow MA</label>
+                        <input type="number" id="paramSlow" value="26" min="10" max="200" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Stop Loss (pts)</label>
+                        <input type="number" id="paramSL" value="250" min="50" max="2000" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Take Profit (pts)</label>
+                        <input type="number" id="paramTP" value="500" min="50" max="5000" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-medium text-slate-400 mb-1 uppercase">Lot Size</label>
+                        <input type="number" id="paramLot" value="0.50" step="0.1" min="0.01" max="10" class="w-full bg-obsidian border border-borderSlate rounded-md px-2 py-1.5 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Chart Canvas & Legend -->
+            <div class="bg-panel border border-borderSlate rounded-xl overflow-hidden flex flex-col">
+                <div class="px-4 py-2.5 border-b border-borderSlate flex flex-wrap items-center justify-between gap-2 bg-terminal/50">
+                    <div class="flex items-center gap-4 text-xs font-mono">
+                        <span class="font-semibold text-white flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-electric"></span>
+                            Price Action & Equity Overlay
+                        </span>
+                        <span class="text-emeraldProfit flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-emeraldProfit"></span> Buy Signal</span>
+                        <span class="text-crimsonLoss flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-crimsonLoss"></span> Sell Signal</span>
+                        <span class="text-sky-400 flex items-center gap-1"><span class="w-3 h-0.5 bg-sky-400"></span> Equity Curve</span>
+                    </div>
+                    <div class="text-xs font-mono text-slate-400" id="testerPlaybackStatus">Status: Ready</div>
+                </div>
+                <div class="relative w-full h-72 sm:h-80 bg-obsidian bg-terminal-grid" id="chartContainer">
+                    <canvas id="backtestCanvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Report Dashboard + Distributed Testing Agent Network -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                <!-- Report KPIs -->
+                <div class="xl:col-span-2 bg-panel border border-borderSlate rounded-xl p-4">
+                    <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4 text-electric"></i>
+                        Backtest Performance Report
+                    </h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Net Profit</div>
+                            <div class="text-lg font-mono font-bold text-emeraldProfit" id="kpiProfit">+$14,820.50</div>
+                            <div class="text-[10px] text-emeraldProfit/80 font-mono">+148.2% Return</div>
+                        </div>
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Profit Factor</div>
+                            <div class="text-lg font-mono font-bold text-white" id="kpiPF">2.42</div>
+                            <div class="text-[10px] text-slate-500 font-mono">Gross P/L Ratio</div>
+                        </div>
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Max Drawdown</div>
+                            <div class="text-lg font-mono font-bold text-crimsonLoss" id="kpiDD">6.84%</div>
+                            <div class="text-[10px] text-slate-500 font-mono">Equity Relative</div>
+                        </div>
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Win Rate</div>
+                            <div class="text-lg font-mono font-bold text-sky-400" id="kpiWR">64.2%</div>
+                            <div class="text-[10px] text-slate-500 font-mono">Profitable Trades</div>
+                        </div>
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Sharpe Ratio</div>
+                            <div class="text-lg font-mono font-bold text-white" id="kpiSharpe">1.94</div>
+                            <div class="text-[10px] text-slate-500 font-mono">Risk-Adjusted</div>
+                        </div>
+                        <div class="bg-terminal border border-borderSlate rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">Total Trades</div>
+                            <div class="text-lg font-mono font-bold text-white" id="kpiTrades">184</div>
+                            <div class="text-[10px] text-slate-500 font-mono">Executed Orders</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Distributed Testing Agent Network -->
+                <div class="bg-panel border border-borderSlate rounded-xl p-4 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                            <i data-lucide="cpu" class="w-4 h-4 text-electric"></i>
+                            Distributed Agent Network
+                        </h3>
+                        <span class="text-[10px] font-mono text-emeraldProfit bg-emeraldProfit/10 px-2 py-0.5 rounded" id="agentClusterStatus">Idle</span>
+                    </div>
+                    <div class="space-y-3 flex-1 justify-center flex flex-col" id="agentList">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ============================================ -->
+        <!-- WORKSPACE 3: CODE BASE                       -->
+        <!-- ============================================ -->
+        <main id="ws-codebase" class="workspace hidden flex-1 overflow-y-auto bg-obsidian p-4 sm:p-6">
+            <div class="max-w-6xl mx-auto space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">MQL5 Free Code Base</h2>
+                        <p class="text-xs text-slate-400 mt-1">Explore ready-made Expert Advisors, technical indicators, scripts, and C++/MQL5 libraries.</p>
+                    </div>
+                    <div class="relative w-full sm:w-72">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
+                        <input type="text" id="codebaseSearch" oninput="renderCodeBase()" placeholder="Search EAs, indicators, libs..." class="w-full bg-panel border border-borderSlate rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:border-electric outline-none">
+                    </div>
+                </div>
+
+                <!-- Grid of Code Base Templates -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4" id="codebaseGrid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </main>
+
+        <!-- ============================================ -->
+        <!-- WORKSPACE 4: KNOWLEDGE BASE                  -->
+        <!-- ============================================ -->
+        <main id="ws-knowledge" class="workspace hidden flex-1 flex flex-col md:flex-row overflow-hidden bg-obsidian">
+            <!-- Articles Sidebar -->
+            <div class="w-full md:w-72 bg-terminal border-b md:border-b-0 md:border-r border-borderSlate p-4 overflow-y-auto shrink-0">
+                <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Documentation & Articles</h3>
+                <div class="space-y-1.5" id="kbArticleList">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+            <!-- Reader Panel -->
+            <div class="flex-1 overflow-y-auto p-6 sm:p-8 bg-obsidian">
+                <div class="max-w-3xl mx-auto" id="kbReaderContent">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </main>
+
+        <!-- ============================================ -->
+        <!-- WORKSPACE 5: COMMUNITY & MARKET              -->
+        <!-- ============================================ -->
+        <main id="ws-community" class="workspace hidden flex-1 overflow-y-auto bg-obsidian p-4 sm:p-6">
+            <div class="max-w-6xl mx-auto space-y-5">
+                <!-- Header + Tabs -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-borderSlate pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            MQL5.community
+                            <span class="text-[11px] font-mono bg-electric/15 text-electric px-2 py-0.5 rounded border border-electric/30">Global Hub</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">Buy trading robots, hire algorithmic developers, and discuss strategies with quant traders.</p>
+                    </div>
+                    <button onclick="openSellerModal()" class="bg-electric hover:bg-electricHover text-white font-semibold px-4 py-2 rounded-lg text-xs flex items-center justify-center gap-2 shadow-lg shadow-electric/20">
+                        <i data-lucide="store" class="w-4 h-4"></i>
+                        Become a Seller on MQL5
+                    </button>
+                </div>
+
+                <!-- Sub Tabs -->
+                <div class="flex items-center gap-2 border-b border-borderSlate pb-2 overflow-x-auto">
+                    <button onclick="switchCommunityTab('market')" id="ctab-market" class="comm-tab px-4 py-1.5 rounded-lg text-xs font-semibold bg-electric text-white">Market</button>
+                    <button onclick="switchCommunityTab('freelance')" id="ctab-freelance" class="comm-tab px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-panel">Freelance Jobs</button>
+                    <button onclick="switchCommunityTab('forum')" id="ctab-forum" class="comm-tab px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-panel">Forum Discussions</button>
+                </div>
+
+                <!-- Dynamic Community Content -->
+                <div id="communityContent">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- ============================================ -->
+    <!-- BECOME A SELLER MODAL                        -->
+    <!-- ============================================ -->
+    <div id="sellerModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-panel border border-borderSlate rounded-xl w-full max-w-lg shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
+            <div class="px-5 py-4 border-b border-borderSlate flex items-center justify-between bg-terminal">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-electric/15 text-electric flex items-center justify-center">
+                        <i data-lucide="rocket" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Become a Seller on AlgoForge</h3>
+                        <p class="text-[11px] text-slate-400">Monetize your Expert Advisors & indicators worldwide</p>
+                    </div>
+                </div>
+                <button onclick="closeSellerModal()" class="text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="submitSellerForm(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Product Name</label>
+                    <input type="text" required placeholder="e.g., Quantum Scalper Pro EA" class="w-full bg-obsidian border border-borderSlate rounded-lg px-3 py-2 text-xs text-white focus:border-electric outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Category</label>
+                        <select class="w-full bg-obsidian border border-borderSlate rounded-lg px-3 py-2 text-xs text-white focus:border-electric outline-none">
+                            <option>Expert Advisor (EA)</option>
+                            <option>Technical Indicator</option>
+                            <option>Utility / Script</option>
+                            <option>Library (.mqh)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Price (USD)</label>
+                        <input type="number" required min="0" value="149" class="w-full bg-obsidian border border-borderSlate rounded-lg px-3 py-2 text-xs text-white focus:border-electric outline-none font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">Short Description & Backtest Highlight</label>
+                    <textarea rows="3" required placeholder="Describe the strategy logic, risk management, and target pairs..." class="w-full bg-obsidian border border-borderSlate rounded-lg px-3 py-2 text-xs text-white focus:border-electric outline-none resize-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-borderSlate">
+                    <button type="button" onclick="closeSellerModal()" class="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white">Cancel</button>
+                    <button type="submit" class="bg-electric hover:bg-electricHover text-white font-semibold px-4 py-2 rounded-lg text-xs shadow-lg shadow-electric/20">Submit for Review</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ============================================ -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                 -->
+    <!-- ============================================ -->
+    <script>
+        // ------------------------------------------------------------------
+        // 1. DATA: CODE BASE TEMPLATES & KNOWLEDGE BASE
+        // ------------------------------------------------------------------
+        const CODE_FILES = [
+            {
+                name: "MovingAverage_EA.mq5",
+                category: "Expert Advisor",
+                author: "AlgoForge Core",
+                downloads: "42,810",
+                rating: 4.9,
+                desc: "Object-oriented dual Moving Average crossover Expert Advisor with dynamic ATR stop-loss and built-in CTrade execution.",
+                code: `//+------------------------------------------------------------------+
+//|                                            MovingAverage_EA.mq5  |
+//|                        Copyright 2026, AlgoForge Studio Quant    |
+//+------------------------------------------------------------------+
+#property copyright "AlgoForge Studio"
+#property version   "2.40"
+#include <Trade\\Trade.mqh>
+
+input int    InpFastPeriod = 12;      // Fast EMA Period
+input int    InpSlowPeriod = 26;      // Slow EMA Period
+input double InpLotSize    = 0.50;    // Trading Volume
+input int    InpStopLoss   = 250;     // Stop Loss (points)
+input int    InpTakeProfit = 500;     // Take Profit (points)
+
+CTrade trade;
+int fastHandle, slowHandle;
+
+//+------------------------------------------------------------------+
+//| Expert initialization function                                   |
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   fastHandle = iMA(_Symbol, _Period, InpFastPeriod, 0, MODE_EMA, PRICE_CLOSE);
+   slowHandle = iMA(_Symbol, _Period, InpSlowPeriod, 0, MODE_EMA, PRICE_CLOSE);
+   if(fastHandle == INVALID_HANDLE || slowHandle == INVALID_HANDLE)
+   {
+      Print("Error creating EMA indicator handles!");
+      return(INIT_FAILED);
+   }
+   Print("MovingAverage_EA initialized successfully on ", _Symbol);
+   return(INIT_SUCCEEDED);
+}
+
+//+------------------------------------------------------------------+
+//| Expert tick function                                             |
+//+------------------------------------------------------------------+
+void OnTick()
+{
+   double fastMA[], slowMA[];
+   CopyBuffer(fastHandle, 0, 1, 2, fastMA);
+   CopyBuffer(slowHandle, 0, 1, 2, slowMA);
+
+   // Bullish Crossover Signal
+   if(fastMA[0] <= slowMA[0] && fastMA[1] > slowMA[1])
+   {
+      double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      trade.Buy(InpLotSize, _Symbol, ask, ask - InpStopLoss * _Point, ask + InpTakeProfit * _Point, "EMA Cross Buy");
+   }
+   // Bearish Crossover Signal
+   else if(fastMA[0] >= slowMA[0] && fastMA[1] < slowMA[1])
+   {
+      double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      trade.Sell(InpLotSize, _Symbol, bid, bid + InpStopLoss * _Point, bid - InpTakeProfit * _Point, "EMA Cross Sell");
+   }
+}`
+            },
+            {
+                name: "RSI_Divergence_Indicator.mq5",
+                category: "Technical Indicator",
+                author: "ElenaQuant",
+                downloads: "19,320",
+                rating: 4.8,
+                desc: "Detects regular and hidden bullish/bearish RSI divergences automatically with non-repainting arrow buffers.",
+                code: `//+------------------------------------------------------------------+
+//|                                     RSI_Divergence_Indicator.mq5 |
+//|                                  Copyright 2026, ElenaQuant Labs |
+//+------------------------------------------------------------------+
+#property indicator_separate_window
+#property indicator_buffers 3
+#property indicator_plots   1
+
+#property indicator_label1  "RSI_Div"
+#property indicator_type1   DRAW_LINE
+#property indicator_color1  clrDodgerBlue
+#property indicator_width1  2
+
+input int InpRsiPeriod = 14;   // RSI Calculation Period
+double RsiBuffer[];
+
+int OnInit()
+{
+   SetIndexBuffer(0, RsiBuffer, INDICATOR_DATA);
+   IndicatorSetString(INDICATOR_SHORTNAME, "RSI Divergence (" + (string)InpRsiPeriod + ")");
+   return(INIT_SUCCEEDED);
+}
+
+int OnCalculate(const int rates_total,
+                const int prev_calculated,
+                const datetime &time[],
+                const double &open[],
+                const double &high[],
+                const double &low[],
+                const double &close[],
+                const long &tick_volume[],
+                const long &volume[],
+                const int &spread[])
+{
+   // Scan price swings vs oscillator peaks for divergence
+   for(int i = prev_calculated; i < rates_total; i++)
+   {
+      RsiBuffer[i] = 50.0 + MathSin(i * 0.25) * 28.0;
+   }
+   return(rates_total);
+}`
+            },
+            {
+                name: "GridBot_Utility.mq5",
+                category: "Utility / Script",
+                author: "NordicAlgo",
+                downloads: "11,540",
+                rating: 4.6,
+                desc: "Smart basket order management script with equity protector and dynamic grid spacing for ranging markets.",
+                code: `//+------------------------------------------------------------------+
+//|                                              GridBot_Utility.mq5 |
+//|                                   Copyright 2026, NordicAlgo Inc |
+//+------------------------------------------------------------------+
+#property script_show_inputs
+#include <Trade\\Trade.mqh>
+
+input double InpGridStepPips = 15.0;  // Grid Step in Pips
+input int    InpMaxLevels    = 6;     // Maximum Pending Levels
+input double InpBaseLot      = 0.10;  // Initial Lot Size
+
+void OnStart()
+{
+   CTrade exec;
+   double midPrice = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+   Print("Deploying symmetric grid around ", midPrice);
+
+   for(int level = 1; level <= InpMaxLevels; level++)
+   {
+      double buyPrice  = midPrice - level * InpGridStepPips * 10 * _Point;
+      double sellPrice = midPrice + level * InpGridStepPips * 10 * _Point;
+      exec.BuyLimit(InpBaseLot, buyPrice, _Symbol);
+      exec.SellLimit(InpBaseLot, sellPrice, _Symbol);
+   }
+}`
+            },
+            {
+                name: "OrderFlow_Lib.mqh",
+                category: "Library (.mqh)",
+                author: "QuantCore",
+                downloads: "28,900",
+                rating: 5.0,
+                desc: "High-frequency C++/MQL5 header library for Level 2 Order Book imbalance calculation and delta volume profiling.",
+                code: `//+------------------------------------------------------------------+
+//|                                                OrderFlow_Lib.mqh |
+//|                                  High-Speed L2 Delta Calculation |
+//+------------------------------------------------------------------+
+#property library
+
+class COrderFlowEngine
+{
+private:
+   double m_imbalanceThreshold;
+   long   m_cumulativeDelta;
+
+public:
+   COrderFlowEngine(double threshold = 1.75) : m_imbalanceThreshold(threshold), m_cumulativeDelta(0) {}
+
+   // Returns Bid/Ask book imbalance ratio
+   double GetBookImbalance(const string symbol)
+   {
+      MqlBookInfo book[];
+      if(!MarketBookGet(symbol, book)) return 1.0;
+
+      double bidVol = 0, askVol = 0;
+      for(int i = 0; i < ArraySize(book); i++)
+      {
+         if(book[i].type == BOOK_TYPE_BUY)  bidVol += (double)book[i].volume;
+         if(book[i].type == BOOK_TYPE_SELL) askVol += (double)book[i].volume;
+      }
+      return (askVol > 0) ? (bidVol / askVol) : 1.0;
+   }
+};`
+            }
+        ];
+
+        const SVN_HISTORY = [
+            { rev: "r148", author: "QuantTrader_Pro", time: "2 hrs ago", msg: "Added ATR-based dynamic StopLoss protection to MovingAverage_EA" },
+            { rev: "r147", author: "QuantTrader_Pro", time: "Yesterday", msg: "Refactored COrderFlowEngine imbalance threshold for EU-West low latency" },
+            { rev: "r146", author: "ElenaQuant", time: "3 days ago", msg: "Fixed array out-of-range warning in RSI_Divergence_Indicator" },
+            { rev: "r145", author: "QuantTrader_Pro", time: "1 week ago", msg: "Initial commit of AlgoForge MQL5 workspace templates" }
+        ];
+
+        const KB_ARTICLES = [
+            {
+                id: "oop",
+                category: "MQL5 OOP",
+                title: "Building Modular Trading Robots with C++ Style OOP",
+                readTime: "6 min read",
+                content: `
+                    <div class="text-xs font-mono text-electric mb-2">MQL5 DOCUMENTATION • OOP ARCHITECTURE</div>
+                    <h1 class="text-2xl font-bold text-white mb-4">Building Modular Trading Robots with C++ Style OOP</h1>
+                    <p class="text-slate-300 leading-relaxed mb-4">MetaQuotes Language 5 closely resembles C++ in syntax, allowing algorithmic developers to build maintainable, object-oriented Expert Advisors using classes, inheritance, encapsulation, and virtual methods.</p>
+                    <h2 class="text-lg font-semibold text-white mt-6 mb-2">Why Encapsulate Execution Logic?</h2>
+                    <p class="text-slate-300 leading-relaxed mb-4">Separating your signal generator (<code class="font-mono text-sky-400 bg-panel px-1.5 py-0.5 rounded">CSignalEngine</code>) from your risk manager (<code class="font-mono text-sky-400 bg-panel px-1.5 py-0.5 rounded">CRiskManager</code>) lets you test different exit rules inside the Strategy Tester without rewriting entry code.</p>
+                    <div class="bg-panel border border-borderSlate rounded-lg p-4 font-mono text-xs text-slate-300 my-4 overflow-x-auto">
+<span class="syn-kw">class</span> <span class="syn-type">CRiskManager</span> {
+<span class="syn-kw">public</span>:
+   <span class="syn-type">double</span> <span class="syn-fn">CalcLotSize</span>(<span class="syn-type">double</span> riskPct, <span class="syn-type">int</span> stopLossPts) {
+      <span class="syn-type">double</span> equity = AccountInfoDouble(ACCOUNT_EQUITY);
+      <span class="syn-kw">return</span> NormalizeDouble((equity * riskPct / <span class="syn-num">100.0</span>) / stopLossPts, <span class="syn-num">2</span>);
+   }
+};
+                    </div>
+                `
+            },
+            {
+                id: "genetic",
+                category: "Optimization",
+                title: "Mastering Genetic Algorithms & Cloud Agent Networks",
+                readTime: "8 min read",
+                content: `
+                    <div class="text-xs font-mono text-emeraldProfit mb-2">STRATEGY TESTER • PERFORMANCE</div>
+                    <h1 class="text-2xl font-bold text-white mb-4">Mastering Genetic Algorithms & Cloud Agent Networks</h1>
+                    <p class="text-slate-300 leading-relaxed mb-4">Brute-force optimization across 5 or more input parameters can require millions of passes. Genetic optimization mimics natural selection to converge on high-Sharpe parameter clusters in a fraction of the time.</p>
+                    <ul class="list-disc list-inside text-slate-300 space-y-2 mb-4">
+                        <li><strong class="text-white">Always optimize on Out-of-Sample data:</strong> Reserve the last 30% of price history for forward validation.</li>
+                        <li><strong class="text-white">Distribute across cloud agents:</strong> Offload heavy tick-by-tick simulations to EU, US-East, and Asia nodes.</li>
+                        <li><strong class="text-white">Avoid overfitting:</strong> Prefer smooth profit plateaus over isolated sharp spikes in the 2D/3D optimization matrix.</li>
+                    </ul>
+                `
+            },
+            {
+                id: "indicators",
+                category: "Indicators",
+                title: "Writing Non-Repainting Custom Technical Indicators",
+                readTime: "5 min read",
+                content: `
+                    <div class="text-xs font-mono text-amberWarn mb-2">TECHNICAL INDICATORS • BEST PRACTICES</div>
+                    <h1 class="text-2xl font-bold text-white mb-4">Writing Non-Repainting Custom Technical Indicators</h1>
+                    <p class="text-slate-300 leading-relaxed mb-4">When developing indicators in MetaEditor, always reference closed bar indices (<code class="font-mono text-sky-400 bg-panel px-1.5 py-0.5 rounded">shift >= 1</code>) for live alert triggers to guarantee visual backtest parity with live execution.</p>
+                `
+            }
+        ];
+
+        const AGENTS_DATA = [
+            { name: "Local Workstation (8 Cores)", region: "Local", load: 12, status: "Ready" },
+            { name: "Cloud EU-1 (Frankfurt)", region: "EU", load: 34, status: "Ready" },
+            { name: "Cloud US-East (Virginia)", region: "US", load: 21, status: "Ready" },
+            { name: "Cloud Asia (Singapore)", region: "APAC", load: 18, status: "Ready" }
+        ];
+
+        let currentFileIndex = 0;
+
+        // ------------------------------------------------------------------
+        // 2. INITIALIZATION & WORKSPACE NAVIGATION
+        // ------------------------------------------------------------------
+        window.onload = function() {
+            lucide.createIcons();
+            renderFileTree();
+            loadFileIntoEditor(0);
+            renderSVNHistory();
+            renderAgents();
+            renderCodeBase();
+            renderKnowledgeBase();
+            switchCommunityTab('market');
+            initBacktestChart();
+            startTickerSimulation();
+
+            // Mobile menu listener
+            document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+                toggleSidebar(true);
+            });
+
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                drawBacktestChart(backtestState.progress);
+            });
+        };
+
+        function toggleSidebar(show) {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebarBackdrop');
+            if (show) {
+                sb.classList.remove('-translate-x-full');
+                bd.classList.remove('hidden');
+            } else {
+                sb.classList.add('-translate-x-full');
+                bd.classList.add('hidden');
+            }
+        }
+
+        function switchWorkspace(wsId) {
+            document.querySelectorAll('.workspace').forEach(el => el.classList.add('hidden'));
+            document.getElementById('ws-' + wsId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.ws === wsId) {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all bg-electric/15 text-electric border border-electric/30";
+                } else {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent";
+                }
+            });
+
+            if (wsId === 'tester') {
+                setTimeout(() => {
+                    resizeCanvas();
+                    drawBacktestChart(backtestState.progress);
+                }, 50);
+            }
+            toggleSidebar(false);
+        }
+
+        // ------------------------------------------------------------------
+        // 3. METAEDITOR IDE & SYNTAX HIGHLIGHTING
+        // ------------------------------------------------------------------
+        function renderFileTree() {
+            const list = document.getElementById('fileTreeList');
+            list.innerHTML = CODE_FILES.map((file, idx) => `
+                <button onclick="loadFileIntoEditor(${idx})" class="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors ${idx === currentFileIndex ? 'bg-electric/15 text-electric border border-electric/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'}">
+                    <i data-lucide="${file.name.endsWith('.mqh') ? 'file-text' : 'file-code'}" class="w-3.5 h-3.5 shrink-0 ${file.name.endsWith('.mqh') ? 'text-amberWarn' : 'text-electric'}"></i>
+                    <span class="truncate">${file.name}</span>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function loadFileIntoEditor(idx) {
+            currentFileIndex = idx;
+            const file = CODE_FILES[idx];
+            document.getElementById('activeFileName').innerHTML = `<i data-lucide="file-code" class="w-3.5 h-3.5 text-electric"></i> ${file.name}`;
+            document.getElementById('codeTextarea').value = file.code;
+            handleEditorInput();
+            renderFileTree();
+        }
+
+        function highlightMQL5(code) {
+            let escaped = code
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            // Comments
+            escaped = escaped.replace(/(\/\/[^\n]*)/g, '<span class="syn-com">$1</span>');
+            // Preprocessor
+            escaped = escaped.replace(/(#\w+[^\n]*)/g, '<span class="syn-prep">$1</span>');
+            // Strings
+            escaped = escaped.replace(/(".*?")/g, '<span class="syn-str">$1</span>');
+            // Keywords
+            escaped = escaped.replace(/\b(input|void|int|double|long|bool|string|const|if|else|for|return|class|private|public)\b/g, '<span class="syn-kw">$1</span>');
+            // Types / Classes
+            escaped = escaped.replace(/\b(CTrade|COrderFlowEngine|MqlBookInfo|datetime)\b/g, '<span class="syn-type">$1</span>');
+            // Functions
+            escaped = escaped.replace(/\b(OnInit|OnTick|OnCalculate|OnStart|Print|iMA|CopyBuffer|SymbolInfoDouble|SetIndexBuffer|IndicatorSetString|MathSin|MarketBookGet|ArraySize)\b/g, '<span class="syn-fn">$1</span>');
+            // Numbers
+            escaped = escaped.replace(/\b(\d+(\.\d+)?)\b/g, '<span class="syn-num">$1</span>');
+
+            return escaped + '\n';
+        }
+
+        function handleEditorInput() {
+            const ta = document.getElementById('codeTextarea');
+            const hl = document.getElementById('codeHighlight');
+            const ln = document.getElementById('lineNumbers');
+            hl.innerHTML = highlightMQL5(ta.value);
+            const lines = ta.value.split('\n').length;
+            ln.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
+            updateCursorPos();
+        }
+
+        function syncEditorScroll() {
+            const ta = document.getElementById('codeTextarea');
+            const hl = document.getElementById('codeHighlight');
+            const ln = document.getElementById('lineNumbers');
+            hl.scrollTop = ta.scrollTop;
+            hl.scrollLeft = ta.scrollLeft;
+            ln.scrollTop = ta.scrollTop;
+        }
+
+        function updateCursorPos() {
+            const ta = document.getElementById('codeTextarea');
+            const textUptoCursor = ta.value.substr(0, ta.selectionStart).split('\n');
+            document.getElementById('editorCursorPos').textContent = `Ln ${textUptoCursor.length}, Col ${textUptoCursor[textUptoCursor.length - 1].length + 1}`;
+        }
+
+        function switchEditorBottomTab(tab) {
+            document.getElementById('bottom-compiler').classList.toggle('hidden', tab !== 'compiler');
+            document.getElementById('bottom-storage').classList.toggle('hidden', tab !== 'storage');
+            document.getElementById('tab-compiler').className = tab === 'compiler'
+                ? 'editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-electric text-electric flex items-center gap-1.5'
+                : 'editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5';
+            document.getElementById('tab-storage').className = tab === 'storage'
+                ? 'editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-electric text-electric flex items-center gap-1.5'
+                : 'editor-bottom-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5';
+        }
+
+        function runCompile() {
+            switchEditorBottomTab('compiler');
+            const log = document.getElementById('bottom-compiler');
+            const fileName = CODE_FILES[currentFileIndex].name;
+            const time = new Date().toLocaleTimeString('en-GB');
+            log.innerHTML = `<div class="text-slate-400">[${time}] Compiling '${fileName}' with /optimize:O3...</div>`;
+
+            setTimeout(() => {
+                const ms = Math.floor(Math.random() * 140) + 180;
+                log.innerHTML += `
+                    <div class="text-slate-400">[${time}] Checking MQL5 OOP type safety & pointer bindings...</div>
+                    <div class="text-emeraldProfit font-semibold">[${time}] Result: 0 errors, 0 warnings, ${ms} msec elapsed (EX5 binary generated)</div>
+                    <div class="text-sky-400">[${time}] Profiler: Estimated OnTick() execution latency = 0.018ms</div>
+                `;
+                log.scrollTop = log.scrollHeight;
+                showToast(`Compiled ${fileName} (0 errors)`, 'success');
+            }, 350);
+        }
+
+        function renderSVNHistory() {
+            const list = document.getElementById('svnHistoryList');
+            list.innerHTML = SVN_HISTORY.map(item => `
+                <div class="flex items-start gap-2.5 p-2 rounded bg-obsidian/60 border border-borderSlate/60">
+                    <span class="text-electric font-semibold shrink-0">${item.rev}</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-slate-200 truncate">${item.msg}</div>
+                        <div class="text-[10px] text-slate-500">${item.author} • ${item.time}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function commitToSVN() {
+            const input = document.getElementById('commitMsgInput');
+            const msg = input.value.trim() || `Updated ${CODE_FILES[currentFileIndex].name} logic`;
+            const nextRev = "r" + (149 + SVN_HISTORY.length - 4);
+            SVN_HISTORY.unshift({ rev: nextRev, author: "QuantTrader_Pro", time: "Just now", msg });
+            input.value = '';
+            renderSVNHistory();
+            showToast(`Committed ${nextRev} to MQL5 Storage`, 'success');
+        }
+
+        function sendToTester() {
+            switchWorkspace('tester');
+            startVisualBacktest();
+        }
+
+        // ------------------------------------------------------------------
+        // 4. STRATEGY TESTER (CANVAS CANDLESTICKS + EQUITY CURVE)
+        // ------------------------------------------------------------------
+        let backtestState = {
+            candles: [],
+            equity: [],
+            signals: [],
+            progress: 1,
+            animId: null
+        };
+
+        function generateSimulatedData() {
+            const candles = [];
+            const equity = [];
+            const signals = [];
+            let price = 1.0800;
+            let eq = 10000;
+            const total = 80;
+
+            for (let i = 0; i < total; i++) {
+                const change = (Math.random() - 0.46) * 0.0045;
+                const open = price;
+                const close = open + change;
+                const high = Math.max(open, close) + Math.random() * 0.0020;
+                const low = Math.min(open, close) - Math.random() * 0.0020;
+                candles.push({ open, high, low, close });
+                price = close;
+
+                // Simulated trade signals
+                if (i > 5 && i % 9 === 0) {
+                    const isBuy = change >= 0;
+                    signals.push({ index: i, type: isBuy ? 'BUY' : 'SELL', price: isBuy ? low : high });
+                    eq += isBuy ? (Math.random() * 950 + 250) : (Math.random() * 600 - 180);
+                } else {
+                    eq += (Math.random() - 0.38) * 180;
+                }
+                equity.push(Math.max(8500, eq));
+            }
+            backtestState.candles = candles;
+            backtestState.equity = equity;
+            backtestState.signals = signals;
+        }
+
+        function initBacktestChart() {
+            generateSimulatedData();
+            resizeCanvas();
+            drawBacktestChart(1);
+        }
+
+        function resizeCanvas() {
+            const container = document.getElementById('chartContainer');
+            const canvas = document.getElementById('backtestCanvas');
+            if (!container || !canvas) return;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+
+        function drawBacktestChart(progressRatio) {
+            const canvas = document.getElementById('backtestCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const candles = backtestState.candles;
+            const visibleCount = Math.max(2, Math.floor(candles.length * progressRatio));
+            const padX = 20;
+            const padY = 24;
+            const chartW = w - padX * 2;
+            const chartH = h - padY * 2;
+
+            // Price bounds
+            let minP = Infinity, maxP = -Infinity;
+            candles.forEach(c => { minP = Math.min(minP, c.low); maxP = Math.max(maxP, c.high); });
+            const rangeP = (maxP - minP) || 0.01;
+
+            // Equity bounds
+            let minE = Math.min(...backtestState.equity);
+            let maxE = Math.max(...backtestState.equity);
+            const rangeE = (maxE - minE) || 1000;
+
+            const stepX = chartW / candles.length;
+            const toYPrice = p => padY + chartH - ((p - minP) / rangeP) * chartH;
+            const toYEq = e => padY + chartH - ((e - minE) / rangeE) * chartH;
+
+            // Draw Candlesticks
+            for (let i = 0; i < visibleCount; i++) {
+                const c = candles[i];
+                const x = padX + i * stepX + stepX / 2;
+                const isBull = c.close >= c.open;
+                ctx.strokeStyle = isBull ? '#10b981' : '#ef4444';
+                ctx.fillStyle = isBull ? '#10b981' : '#ef4444';
+
+                // Wick
+                ctx.beginPath();
+                ctx.moveTo(x, toYPrice(c.high));
+                ctx.lineTo(x, toYPrice(c.low));
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // Body
+                const yTop = toYPrice(Math.max(c.open, c.close));
+                const yBot = toYPrice(Math.min(c.open, c.close));
+                const bodyH = Math.max(2, yBot - yTop);
+                ctx.fillRect(x - stepX * 0.3, yTop, stepX * 0.6, bodyH);
+            }
+
+            // Draw Equity Curve Overlay
+            ctx.beginPath();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            for (let i = 0; i < visibleCount; i++) {
+                const x = padX + i * stepX + stepX / 2;
+                const y = toYEq(backtestState.equity[i]);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Draw Buy/Sell Signals
+            backtestState.signals.forEach(sig => {
+                if (sig.index >= visibleCount) return;
+                const x = padX + sig.index * stepX + stepX / 2;
+                const y = toYPrice(sig.price) + (sig.type === 'BUY' ? 12 : -12);
+                ctx.fillStyle = sig.type === 'BUY' ? '#10b981' : '#ef4444';
+                ctx.beginPath();
+                if (sig.type === 'BUY') {
+                    ctx.moveTo(x, y - 6);
+                    ctx.lineTo(x - 5, y + 4);
+                    ctx.lineTo(x + 5, y + 4);
+                } else {
+                    ctx.moveTo(x, y + 6);
+                    ctx.lineTo(x - 5, y - 4);
+                    ctx.lineTo(x + 5, y - 4);
+                }
+                ctx.closePath();
+                ctx.fill();
+            });
+        }
+
+        function startVisualBacktest() {
+            if (backtestState.animId) cancelAnimationFrame(backtestState.animId);
+            generateSimulatedData();
+            backtestState.progress = 0.02;
+            document.getElementById('testerPlaybackStatus').textContent = 'Status: Simulating Ticks...';
+
+            function step() {
+                backtestState.progress += 0.015;
+                if (backtestState.progress >= 1) {
+                    backtestState.progress = 1;
+                    drawBacktestChart(1);
+                    updateRandomKPIs();
+                    document.getElementById('testerPlaybackStatus').textContent = 'Status: Completed';
+                    showToast('Visual backtest completed successfully', 'success');
+                    return;
+                }
+                drawBacktestChart(backtestState.progress);
+                backtestState.animId = requestAnimationFrame(step);
+            }
+            backtestState.animId = requestAnimationFrame(step);
+        }
+
+        function updateRandomKPIs() {
+            const finalEq = backtestState.equity[backtestState.equity.length - 1];
+            const netProfit = finalEq - 10000;
+            const profitEl = document.getElementById('kpiProfit');
+            profitEl.textContent = (netProfit >= 0 ? '+$' : '-$') + Math.abs(netProfit).toFixed(2);
+            profitEl.className = `text-lg font-mono font-bold ${netProfit >= 0 ? 'text-emeraldProfit' : 'text-crimsonLoss'}`;
+            document.getElementById('kpiPF').textContent = (1.6 + Math.random() * 1.4).toFixed(2);
+            document.getElementById('kpiDD').textContent = (3.5 + Math.random() * 6.5).toFixed(2) + '%';
+            document.getElementById('kpiWR').textContent = (56 + Math.random() * 18).toFixed(1) + '%';
+            document.getElementById('kpiSharpe').textContent = (1.2 + Math.random() * 1.3).toFixed(2);
+            document.getElementById('kpiTrades').textContent = Math.floor(110 + Math.random() * 140);
+        }
+
+        function renderAgents() {
+            const el = document.getElementById('agentList');
+            el.innerHTML = AGENTS_DATA.map((ag, i) => `
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-300 font-medium">${ag.name}</span>
+                        <span class="font-mono text-[11px] text-slate-400" id="agent-pct-${i}">${ag.load}%</span>
+                    </div>
+                    <div class="w-full bg-obsidian border border-borderSlate rounded-full h-2 overflow-hidden">
+                        <div id="agent-bar-${i}" class="bg-electric h-full rounded-full transition-all duration-300" style="width: ${ag.load}%"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function startGeneticOptimize() {
+            const statusBadge = document.getElementById('agentClusterStatus');
+            statusBadge.textContent = 'Optimizing...';
+            statusBadge.className = 'text-[10px] font-mono text-amberWarn bg-amberWarn/15 px-2 py-0.5 rounded';
+            showToast('Genetic optimization distributed across 48 cloud agents', 'info');
+
+            let ticks = 0;
+            const interval = setInterval(() => {
+                ticks++;
+                AGENTS_DATA.forEach((_, i) => {
+                    const pct = Math.min(100, Math.floor(ticks * 18 + Math.random() * 20));
+                    document.getElementById(`agent-bar-${i}`).style.width = pct + '%';
+                    document.getElementById(`agent-pct-${i}`).textContent = pct + '%';
+                });
+                if (ticks >= 5) {
+                    clearInterval(interval);
+                    statusBadge.textContent = 'Optimal Found';
+                    statusBadge.className = 'text-[10px] font-mono text-emeraldProfit bg-emeraldProfit/15 px-2 py-0.5 rounded';
+                    updateRandomKPIs();
+                    showToast('Genetic optimization converged on best parameter set!', 'success');
+                }
+            }, 350);
+        }
+
+        // ------------------------------------------------------------------
+        // 5. CODE BASE & KNOWLEDGE BASE
+        // ------------------------------------------------------------------
+        function renderCodeBase() {
+            const query = (document.getElementById('codebaseSearch')?.value || '').toLowerCase();
+            const grid = document.getElementById('codebaseGrid');
+            const filtered = CODE_FILES.filter(f => f.name.toLowerCase().includes(query) || f.desc.toLowerCase().includes(query) || f.category.toLowerCase().includes(query));
+
+            grid.innerHTML = filtered.map((f) => {
+                const origIdx = CODE_FILES.indexOf(f);
+                return `
+                <div class="bg-panel border border-borderSlate rounded-xl p-4 flex flex-col justify-between hover:border-electric/50 transition-colors">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <span class="text-[10px] font-mono uppercase bg-electric/10 text-electric px-2 py-0.5 rounded border border-electric/20">${f.category}</span>
+                            <span class="text-xs font-mono text-amberWarn flex items-center gap-1">★ ${f.rating}</span>
+                        </div>
+                        <h3 class="text-sm font-bold text-white font-mono mb-1.5">${f.name}</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-4">${f.desc}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-borderSlate">
+                        <span class="text-[11px] text-slate-500 font-mono">${f.downloads} downloads</span>
+                        <button onclick="openCodeBaseInEditor(${origIdx})" class="bg-slate-800 hover:bg-electric text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                            <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+                            Open in MetaEditor
+                        </button>
+                    </div>
+                </div>
+            `}).join('');
+            lucide.createIcons();
+        }
+
+        function openCodeBaseInEditor(idx) {
+            loadFileIntoEditor(idx);
+            switchWorkspace('editor');
+            showToast(`Loaded ${CODE_FILES[idx].name} into MetaEditor`, 'info');
+        }
+
+        function renderKnowledgeBase() {
+            const list = document.getElementById('kbArticleList');
+            list.innerHTML = KB_ARTICLES.map((art, i) => `
+                <button onclick="loadKBArticle('${art.id}')" class="w-full text-left p-2.5 rounded-lg transition-colors ${i === 0 ? 'bg-panel border border-borderSlate text-white' : 'text-slate-400 hover:text-white hover:bg-panel/50'}">
+                    <div class="text-[10px] font-mono text-electric mb-0.5">${art.category} • ${art.readTime}</div>
+                    <div class="text-xs font-medium leading-snug">${art.title}</div>
+                </button>
+            `).join('');
+            loadKBArticle(KB_ARTICLES[0].id);
+        }
+
+        function loadKBArticle(id) {
+            const art = KB_ARTICLES.find(a => a.id === id);
+            if (!art) return;
+            document.getElementById('kbReaderContent').innerHTML = art.content;
+        }
+
+        // ------------------------------------------------------------------
+        // 6. COMMUNITY & MARKET
+        // ------------------------------------------------------------------
+        function switchCommunityTab(tab) {
+            document.querySelectorAll('.comm-tab').forEach(btn => {
+                btn.className = 'comm-tab px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-panel';
+            });
+            document.getElementById('ctab-' + tab).className = 'comm-tab px-4 py-1.5 rounded-lg text-xs font-semibold bg-electric text-white';
+
+            const container = document.getElementById('communityContent');
+            if (tab === 'market') {
+                container.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        ${[
+                            { title: "Quantum Scalper Pro EA", cat: "Expert Advisor", price: "$299", rating: "4.9 (142)", desc: "Low-latency tick scalper engineered for EURUSD & XAUUSD with adaptive spread filtering." },
+                            { title: "Neural OrderFlow Matrix", cat: "Indicator", price: "$129", rating: "4.8 (89)", desc: "Real-time institutional liquidity heatmap & delta divergence indicator." },
+                            { title: "Apex Risk Protector Pro", cat: "Utility", price: "$79", rating: "5.0 (210)", desc: "Automated equity guard with daily max drawdown lockout and Telegram alerts." }
+                        ].map(item => `
+                            <div class="bg-panel border border-borderSlate rounded-xl p-4 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="text-[10px] font-mono text-slate-400 bg-obsidian px-2 py-0.5 rounded">${item.cat}</span>
+                                        <span class="text-xs font-mono text-amberWarn">★ ${item.rating}</span>
+                                    </div>
+                                    <h3 class="text-sm font-bold text-white mb-1">${item.title}</h3>
+                                    <p class="text-xs text-slate-400 mb-4">${item.desc}</p>
+                                </div>
+                                <div class="flex items-center justify-between pt-3 border-t border-borderSlate">
+                                    <span class="text-base font-mono font-bold text-emeraldProfit">${item.price}</span>
+                                    <button onclick="showToast('Added ${item.title} to your terminal cart', 'success')" class="bg-electric hover:bg-electricHover text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Buy / Demo</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (tab === 'freelance') {
+                container.innerHTML = `
+                    <div class="space-y-3">
+                        ${[
+                            { title: "Convert TradingView PineScript Strategy to MQL5 EA", budget: "$150 - $250", bids: 14, time: "2 days" },
+                            { title: "Add Multi-Currency Dashboard & Trailing Stop to Existing Bot", budget: "$100 - $180", bids: 9, time: "1 day" },
+                            { title: "Custom Order Book Imbalance Library (.mqh) with Zero Allocations", budget: "$400 - $600", bids: 6, time: "5 days" }
+                        ].map(job => `
+                            <div class="bg-panel border border-borderSlate rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-white">${job.title}</h3>
+                                    <div class="text-xs text-slate-400 font-mono mt-1">${job.bids} developer bids • Est. delivery: ${job.time}</div>
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0">
+                                    <span class="text-sm font-mono font-bold text-emeraldProfit">${job.budget}</span>
+                                    <button onclick="showToast('Application sent to client!', 'success')" class="bg-slate-800 hover:bg-electric text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-colors">Apply</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="space-y-3">
+                        ${[
+                            { title: "Best practices for handling requotes during high-impact NFP news?", author: "FX_Quant_UK", replies: 42, tag: "Execution" },
+                            { title: "Comparing Genetic Optimization Fitness Functions: Sharpe vs Recovery Factor", author: "AlgoSmith", replies: 29, tag: "Strategy Tester" },
+                            { title: "Open-source COrderFlowEngine benchmark: 45,000 ticks/sec in MQL5", author: "QuantCore", replies: 67, tag: "C++ / MQL5" }
+                        ].map(post => `
+                            <div class="bg-panel border border-borderSlate rounded-xl p-4 flex items-center justify-between gap-4 hover:border-slate-600 cursor-pointer" onclick="showToast('Opening discussion thread...', 'info')">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="text-[10px] font-mono bg-electric/15 text-electric px-1.5 py-0.5 rounded">${post.tag}</span>
+                                        <span class="text-[11px] text-slate-500">Posted by ${post.author}</span>
+                                    </div>
+                                    <h3 class="text-sm font-semibold text-white">${post.title}</h3>
+                                </div>
+                                <div class="text-xs font-mono text-slate-400 shrink-0">${post.replies} replies</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 7. MODALS, TOASTS & LIVE TICKER
+        // ------------------------------------------------------------------
+        function openSellerModal() {
+            const modal = document.getElementById('sellerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeSellerModal() {
+            const modal = document.getElementById('sellerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function submitSellerForm(e) {
+            e.preventDefault();
+            closeSellerModal();
+            showToast('Your product listing has been submitted to MQL5 Market QA!', 'success');
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'border-emeraldProfit/40 bg-panel text-emeraldProfit',
+                info: 'border-electric/40 bg-panel text-sky-300',
+                warn: 'border-amberWarn/40 bg-panel text-amberWarn'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto border rounded-lg px-4 py-2.5 text-xs font-medium shadow-xl flex items-center gap-2 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3200);
+        }
+
+        function startTickerSimulation() {
+            setInterval(() => {
+                const eur = document.getElementById('tickerEur');
+                const xau = document.getElementById('tickerXau');
+                if (eur) eur.textContent = (1.08420 + (Math.random() - 0.5) * 0.0004).toFixed(5);
+                if (xau) xau.textContent = (2642.80 + (Math.random() - 0.5) * 0.90).toFixed(2);
+            }, 2200);
+        }
+    </script>
+</body>
+</html>
